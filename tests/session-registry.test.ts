@@ -397,11 +397,24 @@ describe('native modes', () => {
     expect(vi.mocked(deps.createSession).mock.calls[1]?.[3]).toMatchObject({ initialMode: 'acceptEdits' })
   })
 
-  it('forgets a pick with its session', async () => {
+  it('keeps a pick when the live agent is released and the history can be reopened', async () => {
     const { registry } = setup()
     await registry.switchMode('dsh-1', 'cli-x', 'plan')
     registry.disposeSession('dsh-1')
-    expect(registry.modeStateFor('dsh-1', 'cli-x')).toEqual({})
+    expect(registry.modeStateFor('dsh-1', 'cli-x')).toEqual({ pending: 'plan' })
+  })
+
+  it('keeps the saved choice if the CLI refuses the next mode change', async () => {
+    const save = vi.fn()
+    const switchMode = vi.fn().mockResolvedValueOnce(MODES).mockRejectedValueOnce(new Error('refused'))
+    const { registry } = setup({
+      modePicks: { read: () => new Map(), save },
+      createSession: () => fakeSession({ switchMode }),
+    })
+    registry.resolveSession('cli-x', 'dsh-1')
+    await registry.switchMode('dsh-1', 'cli-x', 'plan')
+    await expect(registry.switchMode('dsh-1', 'cli-x', 'acceptEdits')).rejects.toThrow('refused')
+    expect(save).toHaveBeenCalledExactlyOnceWith(new Map([['dsh-1', { provider: 'cli-x', mode: 'plan' }]]))
   })
 
   it('starts a replacement on the same mode', async () => {
