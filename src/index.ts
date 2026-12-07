@@ -110,6 +110,7 @@ export default class CliBridge extends Service {
           command: z.string().required(),
           args: z.array(z.string()).default([]),
           env: z.dict(z.string()).default({}),
+          nativeSteering: z.boolean(),
         }),
       )
       .default([]),
@@ -372,6 +373,7 @@ export default class CliBridge extends Service {
         env,
         graceMs: this.config.disposeGraceMs,
         eofGraceMs: this.config.disposeEofGraceMs,
+        nativeSteering: agent.nativeSteering,
         spawn: (spec) => this.ctx.subprocess.spawn(spec),
       },
       handlers,
