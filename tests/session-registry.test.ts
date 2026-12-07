@@ -5,6 +5,7 @@ import type { CliSession } from '../src/cli-session.ts'
 import { DEFAULT_MODEL_ID } from '../src/adapter.ts'
 import { CliSessionRegistry } from '../src/session-registry.ts'
 import type { CliAgentConfig, RegistryDeps } from '../src/session-registry.ts'
+import type { ModePicks } from '../src/session/mode-picks.ts'
 
 const AGENTS: CliAgentConfig[] = [
   { id: 'x', name: 'X CLI', command: 'x', args: ['acp'], env: {} },
@@ -384,6 +385,21 @@ describe('native modes', () => {
     start?.onModeRefused?.('plan')
     registry.resolveSession('cli-x', 'dsh-1')
     expect(vi.mocked(deps.createSession).mock.calls[1]?.[3]).not.toHaveProperty('initialMode')
+  })
+
+  it('does not restore a refused pick made while the CLI was starting', async () => {
+    let saved: ModePicks = new Map()
+    const modePicks = {
+      read: () => saved,
+      save: (picks: ModePicks) => {
+        saved = picks
+      },
+    }
+    const { deps, registry } = setup({ modePicks })
+    registry.resolveSession('cli-x', 'dsh-1')
+    await registry.switchMode('dsh-1', 'cli-x', 'plan')
+    vi.mocked(deps.createSession).mock.calls[0]?.[3].onModeRefused?.('plan')
+    expect(setup({ modePicks }).registry.modeStateFor('dsh-1', 'cli-x')).toEqual({})
   })
 
   it('keeps a newer pick when an older one is refused', async () => {

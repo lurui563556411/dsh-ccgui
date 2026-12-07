@@ -299,11 +299,12 @@ export class CliSessionRegistry {
   /** Apply this session's choice before sending any new input to the CLI. */
   private startMode(sessionId: string, provider: string): Pick<SessionStart, 'initialMode' | 'onModeRefused'> {
     const picked = this.pickedModes.get(sessionId)
-    if (picked?.provider !== provider) return {}
     return {
-      initialMode: picked.mode,
+      ...(picked?.provider === provider ? { initialMode: picked.mode } : {}),
       onModeRefused: (mode) => {
-        if (mode === picked.mode && this.pickedModes.get(sessionId) === picked) {
+        // A choice can arrive after the session was created but before its CLI is ready.
+        const current = this.pickedModes.get(sessionId)
+        if (current?.provider === provider && current.mode === mode) {
           this.saveModePicks(without(this.pickedModes, sessionId))
         }
       },
